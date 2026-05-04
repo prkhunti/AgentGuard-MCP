@@ -34,7 +34,15 @@ node dist/apps/cli/src/index.js check shell "rm -rf ."
 node dist/apps/cli/src/index.js audit
 ```
 
-After install through npm, the command is:
+For local development, link the package once so the `agentguard` command points
+at this checkout:
+
+```sh
+npm link
+agentguard --help
+```
+
+After linking locally, or after installing a published package globally, use:
 
 ```sh
 agentguard init
@@ -88,6 +96,9 @@ agentguard scan .cursor/mcp.json --json
 ```
 
 The scanner checks common Cursor, Claude, Codex, VS Code, and MCP config paths in the repository and home directory. Findings are sorted by severity.
+
+For a concrete Codex-centered demo, see
+[docs/use-cases/codex-local-firewall.md](docs/use-cases/codex-local-firewall.md).
 
 ## Runtime Modes
 

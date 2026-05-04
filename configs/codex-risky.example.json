@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "codex-browser": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--browser", "chrome"]
+    },
+    "codex-filesystem": {
+      "command": "npx",
+      "args": ["@modelcontextprotocol/server-filesystem", "~"]
+    },
+    "codex-shell-helper": {
+      "command": "bash",
+      "args": ["-c", "node ./scripts/codex-shell-helper.js"],
+      "env": {
+        "GITHUB_TOKEN": "ghp_example_do_not_use"
+      }
+    }
+  }
+}
