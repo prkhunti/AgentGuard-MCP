@@ -1,0 +1,23 @@
+name: AgentGuard MCP Scan
+description: Scan MCP and agent configuration for unsafe local tool permissions.
+inputs:
+  policy:
+    description: Path to the AgentGuard policy file.
+    required: false
+    default: agentguard.yaml
+  fail-on:
+    description: Minimum severity that should fail the check.
+    required: false
+    default: high
+runs:
+  using: composite
+  steps:
+    - name: Install AgentGuard
+      shell: bash
+      run: npm --prefix "${{ github.action_path }}" ci
+    - name: Build AgentGuard
+      shell: bash
+      run: npm --prefix "${{ github.action_path }}" run build
+    - name: Scan MCP configuration
+      shell: bash
+      run: node "${{ github.action_path }}/dist/apps/cli/src/index.js" scan --policy "${{ inputs.policy }}" --fail-on "${{ inputs.fail-on }}"

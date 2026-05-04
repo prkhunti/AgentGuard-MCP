@@ -1,0 +1,6 @@
+services:
+  api:
+    volumes:
+      - ..:/app
+      - /app/node_modules
+    command: ["node", "dist/apps/api/src/server.js"]

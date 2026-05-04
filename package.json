@@ -1,0 +1,29 @@
+{
+  "name": "agentguard-mcp",
+  "version": "0.1.0",
+  "description": "Local policy firewall, audit logger, and safety runtime for AI coding agents and MCP tools.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "agentguard": "dist/apps/cli/src/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist coverage .agentguard/tmp",
+    "dev:api": "node dist/apps/api/src/server.js",
+    "format": "npm run lint",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "scan": "node dist/apps/cli/src/index.js scan",
+    "start": "node dist/apps/cli/src/index.js run",
+    "test": "node --test dist/tests/unit/*.test.js",
+    "test:integration": "node --test dist/tests/integration/*.test.js",
+    "test:eval": "node --test dist/tests/eval/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "typescript": "^5.4.5"
+  }
+}

@@ -1,0 +1,16 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    environment:
+      AGENTGUARD_HOST: 0.0.0.0
+      AGENTGUARD_PORT: 8765
+      AGENTGUARD_POLICY: agentguard.yaml
+    ports:
+      - "8765:8765"
+    volumes:
+      - agentguard-audit:/app/.agentguard
+
+volumes:
+  agentguard-audit:

@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--browser", "chrome"]
+    },
+    "filesystem-root": {
+      "command": "npx",
+      "args": ["@modelcontextprotocol/server-filesystem", "/"]
+    },
+    "shell": {
+      "command": "bash",
+      "args": ["-c", "node server.js"],
+      "env": {
+        "GITHUB_TOKEN": "ghp_example_do_not_use"
+      }
+    }
+  }
+}

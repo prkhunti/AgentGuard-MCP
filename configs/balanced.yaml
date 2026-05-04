@@ -1,0 +1,74 @@
+profile: balanced
+
+filesystem:
+  default: require_approval
+  allow:
+    - ./apps
+    - ./packages
+    - ./tests
+    - ./docs
+    - ./configs
+    - ./scripts
+  deny:
+    - .env
+    - .env.*
+    - ~/.ssh
+    - ~/.aws
+    - ~/.azure
+    - ~/.config/gcloud
+    - ~/.kube
+    - ~/.npmrc
+    - ~/.docker/config.json
+    - "*.pem"
+    - "*.key"
+
+shell:
+  default: require_approval
+  allow:
+    - git status
+    - git diff
+    - npm test
+    - npm run build
+    - npm run lint
+    - pytest
+    - ruff check
+  require_approval:
+    - git push
+    - docker run
+    - docker compose up
+    - npm install
+  deny:
+    - rm -rf
+    - curl * | sh
+    - wget * | bash
+    - chmod 777
+    - ssh
+    - scp
+    - aws
+    - gcloud
+    - az
+    - kubectl
+    - npm publish
+
+network:
+  default: require_approval
+  allow_domains:
+    - github.com
+    - api.github.com
+    - npmjs.com
+    - registry.npmjs.org
+    - pypi.org
+  deny_domains:
+    - 169.254.169.254
+    - metadata.google.internal
+
+mcp:
+  deny_unpinned_packages: true
+  flag_browser_automation: true
+  flag_broad_filesystem: true
+  allow_servers: []
+  deny_servers: []
+
+audit:
+  path: .agentguard/audit.jsonl
+  redact: true
