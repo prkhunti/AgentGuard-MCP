@@ -172,6 +172,19 @@ tests/      Unit, integration, and eval smoke tests
 - Browser automation findings are static config findings in this version, not live DOM or network inspection.
 - The YAML loader intentionally supports the small policy shape used by this project, not the full YAML specification.
 
+## Roadmap TODO
+
+- Desktop system tray control plane with an on/off toggle, strict/balanced/custom profile selector, approval prompts, blocked-action notifications, and audit viewer.
+- Background `agentguardd` daemon that owns the local HTTP API, MCP stdio server, policy engine, and audit logger.
+- One-click MCP config snippets for Codex, Claude Code, Cursor, Copilot-style tools, and browser automation servers.
+- Live approval queue for actions such as `git push`, package installs, Docker runs, and external network access.
+- Clear boundary in the UI: the tray app controls AgentGuard, but tools must still route through AgentGuard for protection to apply.
+
+## GitHub Readiness
+
+Before publishing this repository, use the checklist in
+[docs/github-readiness.md](docs/github-readiness.md).
+
 ## Portfolio Note
 
 This repository is a portfolio and reference implementation focused on agent runtime safety, policy enforcement, and developer trust. It is not currently accepting external contributions.
