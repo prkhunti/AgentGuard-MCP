@@ -180,11 +180,6 @@ tests/      Unit, integration, and eval smoke tests
 - Live approval queue for actions such as `git push`, package installs, Docker runs, and external network access.
 - Clear boundary in the UI: the tray app controls AgentGuard, but tools must still route through AgentGuard for protection to apply.
 
-## GitHub Readiness
-
-Before publishing this repository, use the checklist in
-[docs/github-readiness.md](docs/github-readiness.md).
-
 ## Portfolio Note
 
 This repository is a portfolio and reference implementation focused on agent runtime safety, policy enforcement, and developer trust. It is not currently accepting external contributions.
