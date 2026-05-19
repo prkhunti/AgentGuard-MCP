@@ -1,6 +1,15 @@
 services:
   api:
+    build:
+      target: dev
+    image: agentguard:dev
+    environment:
+      NODE_ENV: development
     volumes:
-      - ..:/app
-      - /app/node_modules
-    command: ["node", "dist/apps/api/src/server.js"]
+      - ../apps:/app/apps
+      - ../packages:/app/packages
+      - ../tests:/app/tests
+      - ../tsconfig.json:/app/tsconfig.json
+      - ../agentguard.yaml:/app/agentguard.yaml
+      - ../configs:/app/configs
+    command: ["sh", "-c", "npm run build && node dist/apps/api/src/server.js"]

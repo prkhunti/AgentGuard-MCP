@@ -3,6 +3,8 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile
+      target: runtime
+    image: agentguard:runtime
     environment:
       AGENTGUARD_HOST: 0.0.0.0
       AGENTGUARD_PORT: 8765
@@ -11,6 +13,76 @@ services:
       - "8765:8765"
     volumes:
       - agentguard-audit:/app/.agentguard
+
+  cli:
+    profiles: ["cli"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: runtime
+    image: agentguard:runtime
+    entrypoint: ["node", "/app/dist/apps/cli/src/index.js"]
+    working_dir: /workspace
+    environment:
+      HOME: /host-home
+    volumes:
+      - ${AGENTGUARD_WORKSPACE:-..}:/workspace
+      - ${HOME}:/host-home:ro
+      - agentguard-audit:/workspace/.agentguard
+
+  test:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: dev
+    image: agentguard:dev
+    command: ["sh", "-c", "node --test dist/tests/unit/*.test.js && node --test dist/tests/integration/*.test.js && node --test dist/tests/eval/*.test.js"]
+
+  test-unit:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: dev
+    image: agentguard:dev
+    command: ["sh", "-c", "node --test dist/tests/unit/*.test.js"]
+
+  test-integration:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: dev
+    image: agentguard:dev
+    command: ["sh", "-c", "node --test dist/tests/integration/*.test.js"]
+
+  test-eval:
+    profiles: ["test"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: dev
+    image: agentguard:dev
+    command: ["sh", "-c", "node --test dist/tests/eval/*.test.js"]
+
+  lint:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: dev
+    image: agentguard:dev
+    command: ["npm", "run", "lint"]
+
+  builder:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: dev
+    image: agentguard:dev
+    command: ["npm", "run", "build"]
 
 volumes:
   agentguard-audit:

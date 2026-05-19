@@ -4,6 +4,8 @@ COMPOSE     := docker compose -f infra/docker-compose.yaml
 COMPOSE_DEV := docker compose -f infra/docker-compose.yaml \
                               -f infra/docker-compose.dev.yaml
 
+# Every target below runs inside Docker. Host only needs `docker` and `make`.
+
 .PHONY: help
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -26,8 +28,8 @@ down-v: ## Stop and remove volumes
 	$(COMPOSE) down -v
 
 .PHONY: build
-build: ## Build TypeScript
-	npm run build
+build: ## Build all Docker images (runtime + dev)
+	$(COMPOSE) --profile tools --profile test --profile cli build
 
 .PHONY: logs
 logs: ## Tail all service logs
@@ -38,12 +40,12 @@ logs-api: ## Tail API logs
 	$(COMPOSE) logs -f api
 
 .PHONY: dev
-dev: ## Start dev stack (bind mounts + hot reload)
+dev: ## Start dev stack (bind mounts + rebuild on start)
 	$(COMPOSE_DEV) up
 
 .PHONY: dev-build
 dev-build: ## Rebuild dev images
-	$(COMPOSE_DEV) up --build
+	$(COMPOSE_DEV) build
 
 .PHONY: dev-down
 dev-down: ## Stop dev stack
@@ -69,36 +71,46 @@ db-shell: ## Open psql shell
 shell-api: ## Open shell inside API container
 	$(COMPOSE) run --rm api sh
 
+.PHONY: cli
+cli: ## Run agentguard CLI (use ARGS="..."), e.g. make cli ARGS="scan --json"
+	$(COMPOSE) --profile cli run --rm cli $(ARGS)
+
+.PHONY: scan
+scan: ## Run agentguard scan against the workspace
+	$(COMPOSE) --profile cli run --rm cli scan
+
 .PHONY: test
-test: ## Run all tests
-	npm test
-	npm run test:integration
-	npm run test:eval
+test: ## Run all tests in the dev image
+	$(COMPOSE) --profile test run --rm test
 
 .PHONY: test-unit
 test-unit: ## Run tests/unit/ only
-	npm test
+	$(COMPOSE) --profile test run --rm test-unit
 
 .PHONY: test-integration
 test-integration: ## Run tests/integration/ only
-	npm run test:integration
+	$(COMPOSE) --profile test run --rm test-integration
 
 .PHONY: test-eval
 test-eval: ## Run tests/eval/ only
-	npm run test:eval
+	$(COMPOSE) --profile test run --rm test-eval
 
 .PHONY: lint
-lint: ## Run TypeScript static checks
-	npm run lint
+lint: ## Run TypeScript static checks in the dev image
+	$(COMPOSE) --profile tools run --rm lint
 
 .PHONY: format
-format: ## Run formatting checks
-	npm run format
+format: ## Run formatting checks in the dev image
+	$(COMPOSE) --profile tools run --rm lint
 
 .PHONY: typecheck
-typecheck: ## Run TypeScript typecheck
-	npm run lint
+typecheck: ## Run TypeScript typecheck in the dev image
+	$(COMPOSE) --profile tools run --rm lint
+
+.PHONY: compile
+compile: ## Compile TypeScript inside the dev image
+	$(COMPOSE) --profile tools run --rm builder
 
 .PHONY: clean
-clean: ## Remove __pycache__, *.pyc, and build artifacts
-	npm run clean
+clean: ## Remove built artifacts and docker images/volumes
+	$(COMPOSE) down -v --rmi local --remove-orphans

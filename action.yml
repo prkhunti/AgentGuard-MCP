@@ -12,12 +12,21 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Install AgentGuard
+    - name: Build AgentGuard image
       shell: bash
-      run: npm --prefix "${{ github.action_path }}" ci
-    - name: Build AgentGuard
-      shell: bash
-      run: npm --prefix "${{ github.action_path }}" run build
+      run: |
+        docker build \
+          -f "${{ github.action_path }}/infra/Dockerfile" \
+          --target runtime \
+          -t agentguard:action \
+          "${{ github.action_path }}"
     - name: Scan MCP configuration
       shell: bash
-      run: node "${{ github.action_path }}/dist/apps/cli/src/index.js" scan --policy "${{ inputs.policy }}" --fail-on "${{ inputs.fail-on }}"
+      run: |
+        docker run --rm \
+          -v "${{ github.workspace }}:/workspace" \
+          -w /workspace \
+          agentguard:action \
+          node /app/dist/apps/cli/src/index.js scan \
+            --policy "${{ inputs.policy }}" \
+            --fail-on "${{ inputs.fail-on }}"

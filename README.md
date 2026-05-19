@@ -25,31 +25,36 @@ Filesystem | Shell | Browser | GitHub | Network
 
 ## Quick Start
 
-```sh
-npm install
-npm run build
-node dist/apps/cli/src/index.js init --profile strict --force
-node dist/apps/cli/src/index.js scan
-node dist/apps/cli/src/index.js check shell "rm -rf ."
-node dist/apps/cli/src/index.js audit
-```
+AgentGuard runs entirely in Docker. The host only needs `docker`, `docker compose`, and `make` — no Node.js, no `npm install`.
 
-For local development, link the package once so the `agentguard` command points
-at this checkout:
+Build the images and start the HTTP policy API:
 
 ```sh
-npm link
-agentguard --help
+make build
+make up
 ```
 
-After linking locally, or after installing a published package globally, use:
+Run the CLI through the shipped wrapper (mounts the current directory and your
+home directory read-only so the scanner sees `~/.cursor`, `~/.claude`, etc.):
 
 ```sh
-agentguard init
-agentguard scan
-agentguard run --profile strict
-agentguard audit
+scripts/agentguard-dev.sh init --profile strict --force
+scripts/agentguard-dev.sh scan
+scripts/agentguard-dev.sh check shell "rm -rf ."
+scripts/agentguard-dev.sh audit
 ```
+
+Or invoke the same commands through `make`:
+
+```sh
+make scan
+make cli ARGS="check shell 'rm -rf .'"
+make cli ARGS="audit"
+```
+
+Available make targets (see `make help`): `up`, `up-build`, `down`, `dev`,
+`build`, `test`, `test-unit`, `test-integration`, `lint`, `scan`, `cli`,
+`shell-api`, `clean`.
 
 ## Policy
 
@@ -90,9 +95,9 @@ See [docs/policy.md](docs/policy.md) for the supported policy fields.
 ## MCP Config Scan
 
 ```sh
-agentguard scan
-agentguard scan-mcp-config --fail-on high
-agentguard scan .cursor/mcp.json --json
+scripts/agentguard-dev.sh scan
+scripts/agentguard-dev.sh scan-mcp-config --fail-on high
+scripts/agentguard-dev.sh scan .cursor/mcp.json --json
 ```
 
 The scanner checks common Cursor, Claude, Codex, VS Code, and MCP config paths in the repository and home directory. Findings are sorted by severity.
@@ -105,16 +110,20 @@ For a concrete Codex-centered demo, see
 Start the local HTTP policy API:
 
 ```sh
-agentguard run --profile strict --transport http --port 8765
+make up
+# or, for ad-hoc flags:
+scripts/agentguard-dev.sh run --profile strict --transport http --port 8765
 ```
 
-Register AgentGuard as an MCP server by using stdio transport:
+Register AgentGuard as an MCP server by using stdio transport. Because the
+runtime is dockerized, point your agent at the wrapper script (or directly at
+`docker compose run`):
 
 ```json
 {
   "mcpServers": {
     "agentguard": {
-      "command": "agentguard",
+      "command": "/absolute/path/to/AgentGuard/scripts/agentguard-dev.sh",
       "args": ["run", "--profile", "strict", "--transport", "stdio"]
     }
   }
@@ -126,7 +135,7 @@ The MCP server exposes guard tools for shell, file, network, and audit checks. I
 ## Audit Report
 
 ```sh
-agentguard audit --output .agentguard/report.md
+scripts/agentguard-dev.sh audit --output .agentguard/report.md
 ```
 
 Example output:
