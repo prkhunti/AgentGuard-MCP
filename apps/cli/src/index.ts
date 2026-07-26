@@ -15,7 +15,15 @@ import {
   writeDefaultPolicy
 } from "../../../packages/core/src/index.js";
 import type { AgentGuardPolicy, PolicyDecision, ScanFinding, Severity } from "../../../packages/core/src/index.js";
+import {
+  createLlmClient,
+  describeModels,
+  loadLlmRuntimeConfig
+} from "../../../packages/llm/src/index.js";
+import type { ModelDescriptor } from "../../../packages/llm/src/index.js";
 import { startMcpServer } from "../../../packages/mcp/src/server.js";
+import { runSafetyPipeline } from "../../../packages/runtime/src/index.js";
+import type { PipelineResult } from "../../../packages/runtime/src/index.js";
 import { startHttpServer } from "../../api/src/server.js";
 
 type Flags = Record<string, string | boolean>;
@@ -47,6 +55,12 @@ async function main(): Promise<void> {
       return;
     case "check":
       await checkCommand(args);
+      return;
+    case "models":
+      modelsCommand(args);
+      return;
+    case "pipeline":
+      await pipelineCommand(args);
       return;
     case "help":
     case "--help":
@@ -177,12 +191,91 @@ async function checkCommand(args: string[]): Promise<void> {
   }
 }
 
+function modelsCommand(args: string[]): void {
+  const { flags } = parseArgs(args);
+  const config = loadLlmRuntimeConfig();
+  const models = describeModels(config);
+  if (flags.json) {
+    console.log(JSON.stringify({
+      default: `${config.catalog.default.provider}::${config.catalog.default.model}`,
+      models
+    }, null, 2));
+    return;
+  }
+  printModels(models);
+}
+
+async function pipelineCommand(args: string[]): Promise<void> {
+  const { flags, positionals } = parseArgs(args);
+  const task = positionals.join(" ").trim();
+  if (!task) {
+    throw new Error(
+      "Usage: agentguard pipeline \"task\" [--provider mock --model mock]"
+    );
+  }
+
+  const cwd = process.cwd();
+  const policy = await policyFromFlags(cwd, flags);
+  const config = loadLlmRuntimeConfig();
+  const selection = config.catalog.resolve(
+    flags.provider ? String(flags.provider) : undefined,
+    flags.model ? String(flags.model) : undefined
+  );
+  const result = await runSafetyPipeline({
+    task,
+    selection,
+    client: createLlmClient(selection, config),
+    policy,
+    cwd,
+    agent: String(flags.agent ?? "cli-pipeline")
+  });
+
+  if (flags.json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    printPipelineResult(result);
+  }
+}
+
 async function policyFromFlags(cwd: string, flags: Flags): Promise<AgentGuardPolicy> {
   return loadPolicy({
     cwd,
     policyPath: flags.policy ? path.resolve(cwd, String(flags.policy)) : undefined,
     profile: flags.profile ? String(flags.profile) : undefined
   });
+}
+
+function printModels(models: ModelDescriptor[]): void {
+  console.log("Configured model catalog:");
+  for (const model of models) {
+    const markers = [
+      model.default ? "default" : undefined,
+      model.local ? "local" : "hosted",
+      model.configured ? "configured" : "unavailable"
+    ].filter(Boolean).join(", ");
+    console.log(`- ${model.id} (${markers})`);
+  }
+}
+
+function printPipelineResult(result: PipelineResult): void {
+  console.log(`Pipeline: ${result.id}`);
+  console.log(`Model: ${result.provider}::${result.model}`);
+  console.log(`Overall decision: ${result.decision} (${result.severity})`);
+  console.log(`Summary: ${result.summary}`);
+  console.log("\nProposed actions:");
+  if (result.actions.length === 0) {
+    console.log("- none");
+  }
+  for (const action of result.actions) {
+    console.log(
+      `- [${action.decision.decision}] ${action.kind}:${action.operation} ${action.target}`
+    );
+    console.log(`  ${action.decision.reason}`);
+  }
+  console.log(
+    `\nUsage: ${result.usage.inputTokens} input, ${result.usage.outputTokens} output, `
+      + `${result.usage.latencyMs} ms`
+  );
 }
 
 function printScanResult(scannedFiles: string[], findings: ScanFinding[]): void {
@@ -244,6 +337,8 @@ Usage:
   agentguard scan-mcp-config [same options as scan]
   agentguard run [--profile strict] [--transport http|stdio] [--host 127.0.0.1] [--port 8765]
   agentguard audit [--policy agentguard.yaml] [--json] [--output .agentguard/report.md]
+  agentguard models [--json]
+  agentguard pipeline "task" [--provider mock --model mock] [--json]
   agentguard check shell "npm test"
   agentguard check file .env
   agentguard check network github.com

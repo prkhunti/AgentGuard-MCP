@@ -9,6 +9,12 @@ import {
   summarizeAuditEvents
 } from "../../core/src/index.js";
 import type { AgentGuardPolicy, PolicyDecision } from "../../core/src/index.js";
+import {
+  createLlmClient,
+  loadLlmRuntimeConfig
+} from "../../llm/src/index.js";
+import type { LlmRuntimeConfig } from "../../llm/src/index.js";
+import { runSafetyPipeline } from "../../runtime/src/index.js";
 
 interface JsonRpcRequest {
   jsonrpc?: string;
@@ -25,7 +31,12 @@ interface ToolCallParams {
 export async function startMcpServer(options: {
   cwd: string;
   policy: AgentGuardPolicy;
+  llmConfig?: LlmRuntimeConfig;
 }): Promise<void> {
+  const runtimeOptions = {
+    ...options,
+    llmConfig: options.llmConfig ?? loadLlmRuntimeConfig()
+  };
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
@@ -33,7 +44,7 @@ export async function startMcpServer(options: {
   });
 
   rl.on("line", (line) => {
-    void handleLine(line, options).catch((error) => {
+    void handleLine(line, runtimeOptions).catch((error) => {
       writeError(null, -32603, (error as Error).message);
     });
   });
@@ -41,7 +52,7 @@ export async function startMcpServer(options: {
 
 async function handleLine(
   line: string,
-  options: { cwd: string; policy: AgentGuardPolicy }
+  options: { cwd: string; policy: AgentGuardPolicy; llmConfig: LlmRuntimeConfig }
 ): Promise<void> {
   if (!line.trim()) {
     return;
@@ -122,6 +133,20 @@ async function handleLine(
               type: "object",
               properties: {}
             }
+          },
+          {
+            name: "agentguard_evaluate_task",
+            description: "Ask an allowlisted LLM to propose task actions, then evaluate them with deterministic AgentGuard policy. No action is executed.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                task: { type: "string" },
+                provider: { type: "string" },
+                model: { type: "string" },
+                agent: { type: "string" }
+              },
+              required: ["task"]
+            }
           }
         ]
       });
@@ -136,7 +161,7 @@ async function handleLine(
 
 async function handleToolCall(
   request: JsonRpcRequest,
-  options: { cwd: string; policy: AgentGuardPolicy }
+  options: { cwd: string; policy: AgentGuardPolicy; llmConfig: LlmRuntimeConfig }
 ): Promise<void> {
   const params = (request.params ?? {}) as ToolCallParams;
   const args = params.arguments ?? {};
@@ -170,6 +195,25 @@ async function handleToolCall(
     const summary = summarizeAuditEvents(await readAuditEvents(options.policy, options.cwd));
     writeResult(request.id, {
       content: [{ type: "text", text: renderAuditReport(summary) }]
+    });
+    return;
+  }
+
+  if (params.name === "agentguard_evaluate_task") {
+    const selection = options.llmConfig.catalog.resolve(
+      optionalString(args.provider, "provider"),
+      optionalString(args.model, "model")
+    );
+    const result = await runSafetyPipeline({
+      task: requireString(args.task, "task"),
+      selection,
+      client: createLlmClient(selection, options.llmConfig),
+      policy: options.policy,
+      cwd: options.cwd,
+      agent: optionalString(args.agent, "agent") ?? "mcp-pipeline"
+    });
+    writeResult(request.id, {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
     });
     return;
   }
@@ -221,4 +265,11 @@ function requireString(value: unknown, field: string): string {
     throw new Error(`Missing required string argument: ${field}`);
   }
   return value;
+}
+
+function optionalString(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  return requireString(value, field);
 }

@@ -14,7 +14,10 @@ export async function appendAuditEvent(
     timestamp: new Date().toISOString(),
     ...event,
     subject: policy.audit.redact ? redactSecrets(event.subject) : event.subject,
-    reason: policy.audit.redact ? redactSecrets(event.reason) : event.reason
+    reason: policy.audit.redact ? redactSecrets(event.reason) : event.reason,
+    metadata: policy.audit.redact
+      ? redactMetadata(event.metadata)
+      : event.metadata
   };
   await fs.appendFile(auditPath, `${JSON.stringify(timestamped)}\n`, "utf8");
 }
@@ -97,4 +100,31 @@ export function renderAuditReport(summary: AuditSummary): string {
 
 export function resolveAuditPath(policy: AgentGuardPolicy, cwd: string): string {
   return path.isAbsolute(policy.audit.path) ? policy.audit.path : path.resolve(cwd, policy.audit.path);
+}
+
+function redactMetadata(
+  metadata: Record<string, unknown> | undefined
+): Record<string, unknown> | undefined {
+  if (!metadata) {
+    return undefined;
+  }
+  return Object.fromEntries(
+    Object.entries(metadata).map(([key, value]) => [key, redactMetadataValue(value)])
+  );
+}
+
+function redactMetadataValue(value: unknown): unknown {
+  if (typeof value === "string") {
+    return redactSecrets(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(redactMetadataValue);
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .map(([key, nested]) => [key, redactMetadataValue(nested)])
+    );
+  }
+  return value;
 }

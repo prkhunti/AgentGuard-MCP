@@ -12,23 +12,49 @@ import {
   summarizeAuditEvents
 } from "../../../packages/core/src/index.js";
 import type { AgentGuardPolicy, PolicyDecision } from "../../../packages/core/src/index.js";
+import {
+  LlmConfigurationError,
+  LlmInvalidResponseError,
+  LlmProviderError,
+  createLlmClient,
+  describeModels,
+  loadLlmRuntimeConfig,
+  modelId
+} from "../../../packages/llm/src/index.js";
+import type { LlmRuntimeConfig } from "../../../packages/llm/src/index.js";
+import { runSafetyPipeline } from "../../../packages/runtime/src/index.js";
 
-interface ServerOptions {
+export interface ServerOptions {
   cwd: string;
   host: string;
   port: number;
   policy: AgentGuardPolicy;
+  llmConfig?: LlmRuntimeConfig;
 }
 
 export async function startHttpServer(options: ServerOptions): Promise<http.Server> {
+  const runtimeOptions = {
+    ...options,
+    llmConfig: options.llmConfig ?? loadLlmRuntimeConfig()
+  };
   const server = http.createServer((request, response) => {
-    void handleRequest(request, response, options).catch((error) => {
-      writeJson(response, 500, { error: (error as Error).message });
+    void handleRequest(request, response, runtimeOptions).catch((error) => {
+      writeRequestError(response, error);
     });
   });
 
-  await new Promise<void>((resolve) => {
-    server.listen(options.port, options.host, resolve);
+  await new Promise<void>((resolve, reject) => {
+    const onError = (error: Error): void => {
+      server.off("listening", onListening);
+      reject(error);
+    };
+    const onListening = (): void => {
+      server.off("error", onError);
+      resolve();
+    };
+    server.once("error", onError);
+    server.once("listening", onListening);
+    server.listen(options.port, options.host);
   });
 
   return server;
@@ -37,13 +63,25 @@ export async function startHttpServer(options: ServerOptions): Promise<http.Serv
 async function handleRequest(
   request: http.IncomingMessage,
   response: http.ServerResponse,
-  options: ServerOptions
+  options: ServerOptions & { llmConfig: LlmRuntimeConfig }
 ): Promise<void> {
   const method = request.method ?? "GET";
   const url = new URL(request.url ?? "/", `http://${options.host}:${options.port}`);
 
   if (method === "GET" && url.pathname === "/health") {
-    writeJson(response, 200, { ok: true, profile: options.policy.profile });
+    writeJson(response, 200, {
+      ok: true,
+      profile: options.policy.profile,
+      defaultModel: modelId(options.llmConfig.catalog.default)
+    });
+    return;
+  }
+
+  if (method === "GET" && url.pathname === "/v1/llm/models") {
+    writeJson(response, 200, {
+      default: modelId(options.llmConfig.catalog.default),
+      models: describeModels(options.llmConfig)
+    });
     return;
   }
 
@@ -87,6 +125,24 @@ async function handleRequest(
     return;
   }
 
+  if (method === "POST" && url.pathname === "/v1/pipeline/evaluate") {
+    const body = await readJsonBody(request);
+    const selection = options.llmConfig.catalog.resolve(
+      optionalString(body.provider, "provider"),
+      optionalString(body.model, "model")
+    );
+    const result = await runSafetyPipeline({
+      task: requireString(body.task, "task"),
+      selection,
+      client: createLlmClient(selection, options.llmConfig),
+      policy: options.policy,
+      cwd: options.cwd,
+      agent: optionalString(body.agent, "agent") ?? "api-pipeline"
+    });
+    writeJson(response, 200, result);
+    return;
+  }
+
   writeJson(response, 404, { error: "not_found" });
 }
 
@@ -113,8 +169,14 @@ async function recordDecision(
 
 async function readJsonBody(request: http.IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
+  let bytes = 0;
   for await (const chunk of request) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    bytes += buffer.length;
+    if (bytes > 65_536) {
+      throw new RequestBodyError("Request body exceeds 64 KiB");
+    }
+    chunks.push(buffer);
   }
   const raw = Buffer.concat(chunks).toString("utf8");
   if (!raw.trim()) {
@@ -130,10 +192,35 @@ function writeJson(response: http.ServerResponse, status: number, payload: unkno
 
 function requireString(value: unknown, field: string): string {
   if (typeof value !== "string" || !value.trim()) {
-    throw new Error(`Missing required string field: ${field}`);
+    throw new RequestBodyError(`Missing required string field: ${field}`);
   }
   return value;
 }
+
+function optionalString(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  return requireString(value, field);
+}
+
+function writeRequestError(response: http.ServerResponse, error: unknown): void {
+  if (error instanceof RequestBodyError || error instanceof SyntaxError) {
+    writeJson(response, 400, { error: (error as Error).message });
+    return;
+  }
+  if (error instanceof LlmConfigurationError) {
+    writeJson(response, 400, { error: error.message });
+    return;
+  }
+  if (error instanceof LlmProviderError || error instanceof LlmInvalidResponseError) {
+    writeJson(response, 502, { error: error.message });
+    return;
+  }
+  writeJson(response, 500, { error: (error as Error).message });
+}
+
+class RequestBodyError extends Error {}
 
 async function main(): Promise<void> {
   const cwd = process.cwd();

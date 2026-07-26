@@ -1,3 +1,14 @@
+x-llm-environment: &llm-environment
+  LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+  LLM_MODEL: ${LLM_MODEL:-mock}
+  LLM_ALLOWED_MODELS: ${LLM_ALLOWED_MODELS:-mock::mock}
+  LLM_REQUEST_TIMEOUT_MS: ${LLM_REQUEST_TIMEOUT_MS:-120000}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+  OPENAI_COMPATIBLE_BASE_URL: ${OPENAI_COMPATIBLE_BASE_URL:-}
+  OPENAI_COMPATIBLE_API_KEY: ${OPENAI_COMPATIBLE_API_KEY:-}
+
 services:
   api:
     build:
@@ -6,6 +17,7 @@ services:
       target: runtime
     image: agentguard:runtime
     environment:
+      <<: *llm-environment
       AGENTGUARD_HOST: 0.0.0.0
       AGENTGUARD_PORT: 8765
       AGENTGUARD_POLICY: agentguard.yaml
@@ -24,11 +36,20 @@ services:
     entrypoint: ["node", "/app/dist/apps/cli/src/index.js"]
     working_dir: /workspace
     environment:
+      <<: *llm-environment
       HOME: /host-home
     volumes:
       - ${AGENTGUARD_WORKSPACE:-..}:/workspace
       - ${HOME}:/host-home:ro
       - agentguard-audit:/workspace/.agentguard
+
+  ollama:
+    profiles: ["local-llm"]
+    image: ollama/ollama:0.32.3
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
 
   test:
     profiles: ["test"]
@@ -86,3 +107,4 @@ services:
 
 volumes:
   agentguard-audit:
+  ollama-models:

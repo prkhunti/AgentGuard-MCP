@@ -1,7 +1,7 @@
 {
   "name": "agentguard-mcp",
   "version": "0.1.0",
-  "description": "Local policy firewall, audit logger, and safety runtime for AI coding agents and MCP tools.",
+  "description": "Model-agnostic policy firewall, audit logger, and safety runtime for AI agents and MCP tools.",
   "type": "module",
   "license": "MIT",
   "bin": {

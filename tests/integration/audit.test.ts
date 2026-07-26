@@ -20,7 +20,12 @@ test("writes and summarizes an audit trail", async () => {
     subject: "rm -rf .",
     decision: "deny",
     severity: "critical",
-    reason: "command matches denied shell pattern: rm -rf"
+    reason: "command matches denied shell pattern: rm -rf",
+    metadata: {
+      nested: {
+        provider_message: "token=sk-testtesttesttesttesttesttest"
+      }
+    }
   });
   await appendAuditEvent(policy, cwd, {
     kind: "file",
@@ -39,4 +44,9 @@ test("writes and summarizes an audit trail", async () => {
   assert.equal(summary.shellCommands, 1);
   assert.equal(summary.blockedRiskyActions, 1);
   assert.match(report, /AgentGuard Audit Report/);
+  assert.doesNotMatch(JSON.stringify(events), /sk-testtesttesttesttesttesttest/);
+  assert.match(
+    JSON.stringify(events),
+    /\[REDACTED:(?:api_key|credential_assignment)\]/
+  );
 });
